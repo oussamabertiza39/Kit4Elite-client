@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingCart, ChevronDown, ChevronRight, User, LogOut, Package } from 'lucide-react';
 import KFLogo from '../ui/KFLogo';
+import NavLoader from '../ui/NavLoader';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLeagues, useTeams } from '../../hooks/useData';
@@ -53,6 +54,9 @@ const Navbar = ({ onHomeClick, onTeamClick }) => {
         
         <div className="flex gap-6 md:gap-8 items-center h-full">
           {/* --- LEAGUES MEGA MENU TRIGGER --- */}
+          <div className="hidden md:flex items-center justify-center w-6"> 
+             <NavLoader /> 
+          </div>
           <div 
             className="h-full flex items-center"
             onMouseEnter={() => { setIsMenuOpen(true); setIsUserMenuOpen(false); }}

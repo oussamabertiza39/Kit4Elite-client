@@ -55,6 +55,12 @@ const Login = () => {
               required
             />
           </div>
+
+          <div className="flex justify-end mt-1">
+            <Link to="/forgot-password" className="text-[10px] text-gray-500 hover:text-white uppercase tracking-widest font-bold transition-colors">
+              Forgot Password?
+            </Link>
+          </div>
           
           <Button type="submit" className="w-full py-4 mt-4">Sign In</Button>
         </form>

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { loadingService } from './loadingService';
 
 const api = axios.create({
   baseURL: 'http://localhost:5000/api',
@@ -7,22 +8,43 @@ const api = axios.create({
   },
 });
 
-// --- ADD THIS INTERCEPTOR ---
-// Before every request, check if there is a user token and attach it
+// --- REQUEST INTERCEPTOR ---
 api.interceptors.request.use(
   (config) => {
+    // 1. Trigger Loading Start
+    loadingService.start();
+
+    // 2. Attach Token
     const userInfo = localStorage.getItem('userInfo');
-    
     if (userInfo) {
-      const { token } = JSON.parse(userInfo); // Extract token from the stored object
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
+      try {
+        const { token } = JSON.parse(userInfo);
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        }
+      } catch (e) {
+        // Ignore JSON parse errors
       }
     }
-    
     return config;
   },
   (error) => {
+    // Stop loading if request fails immediately
+    loadingService.finish();
+    return Promise.reject(error);
+  }
+);
+
+// --- RESPONSE INTERCEPTOR ---
+api.interceptors.response.use(
+  (response) => {
+    // Trigger Loading Finish on Success
+    loadingService.finish();
+    return response;
+  },
+  (error) => {
+    // Trigger Loading Finish on Error
+    loadingService.finish();
     return Promise.reject(error);
   }
 );

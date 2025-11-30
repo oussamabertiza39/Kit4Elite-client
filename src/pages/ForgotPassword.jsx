@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, ArrowLeft, CheckCircle } from 'lucide-react';
+import { Mail, ArrowLeft, CheckCircle, AlertCircle } from 'lucide-react';
 import api from '../services/api';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
-import Loader from '../components/ui/Loader';
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState('');
@@ -21,7 +20,19 @@ const ForgotPassword = () => {
       await api.post('/users/forgot-password', { email });
       setSuccess(true);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to send email. Try again.');
+      // --- CUSTOM ERROR HANDLING ---
+      if (err.response) {
+        if (err.response.status === 404) {
+          setError("We couldn't find an account with that email address.");
+        } else if (err.response.status === 500) {
+          setError("Server error. Please try again later.");
+        } else {
+          // Fallback to the message sent from backend
+          setError(err.response.data?.message || 'Failed to send email.');
+        }
+      } else {
+        setError('Network error. Please check your connection.');
+      }
     } finally {
       setLoading(false);
     }
@@ -54,7 +65,13 @@ const ForgotPassword = () => {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
-            {error && <div className="p-3 bg-red-500/10 border border-red-500 text-red-500 text-sm text-center uppercase font-bold">{error}</div>}
+            {/* Custom Error UI */}
+            {error && (
+              <div className="p-4 bg-red-500/10 border border-red-500/50 text-red-400 text-sm text-center font-bold flex flex-col items-center gap-2 rounded-sm animate-pulse">
+                <AlertCircle size={20} />
+                <span>{error}</span>
+              </div>
+            )}
             
             <div>
               <label className="text-xs font-bold uppercase text-gray-400 mb-1 block">Email Address</label>
@@ -65,7 +82,10 @@ const ForgotPassword = () => {
                   placeholder="name@example.com" 
                   className="pl-10"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if(error) setError(''); // Clear error when user types
+                  }}
                   required
                 />
               </div>

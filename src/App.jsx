@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { 
   BrowserRouter as Router, 
   Routes, 
@@ -16,7 +16,8 @@ import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
 import CartSidebar from './components/layout/CartSidebar';
 import TextureOverlay from './components/ui/TextureOverlay';
-import Loader from './components/ui/Loader'; // Assuming you have this
+import Loader from './components/ui/Loader';
+import TopLoader from './components/ui/TopLoader';
 
 // Pages
 import Home from './pages/Home';
@@ -45,9 +46,19 @@ import AdminLeaguesTeams from './pages/admin/AdminLeaguesTeams';
 import Unauthorized from './pages/Unauthorized';
 import NotFound from './pages/NotFound';
 
+// --- UTILS ---
+
+// Scrolls to top of page on route change
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+};
+
 // --- ROUTE GUARDS ---
 
-// 1. Public Route (Redirects to Home if logged in)
 const PublicRoute = ({ children }) => {
   const { user, loading } = useAuth();
   if (loading) return <div className="h-screen flex items-center justify-center"><Loader /></div>;
@@ -55,7 +66,6 @@ const PublicRoute = ({ children }) => {
   return children;
 };
 
-// 2. Protected Route (Redirects to Login if NOT logged in)
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
   if (loading) return <div className="h-screen flex items-center justify-center"><Loader /></div>;
@@ -63,19 +73,12 @@ const ProtectedRoute = ({ children }) => {
   return children;
 };
 
-// 3. Admin Route (Redirects to Unauthorized if not Admin)
 const AdminRoute = ({ children }) => {
   const { user, loading } = useAuth();
-  
   if (loading) return <div className="h-screen flex items-center justify-center"><Loader /></div>;
-  
-  // CHANGE THIS BLOCK:
-  // Old: if (!user) return <Navigate to="/login" replace />;
-  // New: If not logged in OR not admin, send to Unauthorized (Access Denied)
   if (!user || !user.isAdmin) {
     return <Navigate to="/unauthorized" replace />;
   }
-
   return children;
 };
 
@@ -84,13 +87,20 @@ const Layout = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
   
-  // Define paths where Navbar/Footer/CartSidebar should be hidden
-  const isAuthPage = ['/login', '/register', '/unauthorized'].includes(location.pathname);
-  const isAdminPage = location.pathname.startsWith('/admin');
-  const isErrorPage = location.pathname === '/404'; // Optional, handled by catch-all usually
+  // List of paths where Navbar/Footer should be HIDDEN
+  const hideLayoutPrefixes = [
+    '/login', 
+    '/register', 
+    '/unauthorized', 
+    '/forgot-password', 
+    '/reset-password',
+    '/admin' // Admin pages have their own layout
+  ];
 
-  // Hide public layout elements on Auth pages, Admin pages, or Error pages
-  const shouldHidePublicLayout = isAuthPage || isAdminPage || isErrorPage;
+  // Check if current path starts with any of the prefixes
+  const shouldHidePublicLayout = hideLayoutPrefixes.some(path => 
+    location.pathname.startsWith(path)
+  );
 
   const handleHomeClick = () => navigate('/');
   const handleTeamClick = (team) => {
@@ -117,6 +127,8 @@ function App() {
     <AuthProvider>
       <CartProvider>
         <Router>
+          <TopLoader />
+          <ScrollToTop /> {/* Fixes scroll position issue */}
           <div className="min-h-screen w-full bg-background text-white font-sans flex flex-col">
             <TextureOverlay />
             <Layout>
@@ -127,6 +139,8 @@ function App() {
                 <Route path="/leagues" element={<AllLeagues />} />
                 <Route path="/team/:id" element={<TeamDetails />} />
                 <Route path="/leagues/:id" element={<LeagueDetails />} />
+                
+                {/* Fixed Route: typically singular /product/:id */}
                 <Route path="/products/:id" element={<ProductDetails />} />
                 
                 {/* --- AUTH ROUTES --- */}
@@ -140,17 +154,23 @@ function App() {
                     <Register />
                   </PublicRoute>
                 } />
+                <Route path="/forgot-password" element={
+                  <PublicRoute>
+                    <ForgotPassword />
+                  </PublicRoute>
+                } />
+                <Route path="/reset-password/:token" element={
+                  <PublicRoute>
+                    <ResetPassword />
+                  </PublicRoute>
+                } />
 
+                {/* --- USER PROTECTED ROUTES --- */}
                 <Route path="/profile" element={
                   <ProtectedRoute>
                     <UserProfile />
                   </ProtectedRoute>
                 } />
-
-                <Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
-                <Route path="/reset-password/:token" element={<PublicRoute><ResetPassword /></PublicRoute>} />
-
-                {/* --- USER PROTECTED ROUTES --- */}
                 <Route path="/checkout" element={
                   <ProtectedRoute>
                     <Checkout />
@@ -168,48 +188,11 @@ function App() {
                 } />
 
                 {/* --- ADMIN PROTECTED ROUTES --- */}
-                {/* Note: AdminDashboard includes its own 'AdminLayout' */}
-                <Route 
-                  path="/admin" 
-                  element={
-                    <AdminRoute>
-                      <AdminDashboard />
-                    </AdminRoute>
-                  } 
-                />
-                <Route 
-                  path="/admin/orders" 
-                  element={
-                    <AdminRoute>
-                      <AdminOrders />
-                    </AdminRoute>
-                  } 
-                />
-                <Route 
-                  path="/admin/products" 
-                  element={
-                    <AdminRoute>
-                      <AdminProducts />
-                    </AdminRoute>
-                  } 
-                />
-                <Route path="/admin/users" element={
-                  <AdminRoute>
-                    <AdminUsers />
-                  </AdminRoute>
-                } />
-                <Route 
-                  path="/admin/settings" 
-                  element={
-                    <AdminRoute>
-                      <AdminLeaguesTeams />
-                    </AdminRoute>
-                  } 
-                />
-                
-                {/* You can add more admin sub-routes here later like:
-                <Route path="/admin/products" element={<AdminRoute><AdminProducts /></AdminRoute>} /> 
-                */}
+                <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+                <Route path="/admin/orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
+                <Route path="/admin/products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
+                <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
+                <Route path="/admin/settings" element={<AdminRoute><AdminLeaguesTeams /></AdminRoute>} />
 
                 {/* --- ERROR ROUTES --- */}
                 <Route path="/unauthorized" element={<Unauthorized />} />
